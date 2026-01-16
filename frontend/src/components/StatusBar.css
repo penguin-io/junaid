@@ -1,0 +1,113 @@
+.status-bar {
+  background-color: var(--layer-02);
+  border-top: 1px solid var(--border-subtle);
+  padding: 0.75rem 1.5rem;
+  display: flex;
+  align-items: center;
+  gap: 2rem;
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+}
+
+.status-section {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.section-title {
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-right: 0.25rem;
+}
+
+.status-indicator {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0.75rem;
+  border-radius: 12px;
+  background-color: var(--layer-01);
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  animation: statusPulse 2s ease-in-out infinite;
+}
+
+.status-indicator.connected .status-dot {
+  background-color: var(--support-success);
+}
+
+.status-indicator.disconnected .status-dot {
+  background-color: var(--support-error);
+  animation: none;
+}
+
+@keyframes statusPulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+.status-label {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.status-indicator.connected .status-label {
+  color: var(--support-success);
+}
+
+.status-indicator.disconnected .status-label {
+  color: var(--support-error);
+}
+
+.status-section.joints {
+  flex: 1;
+}
+
+.joint-values {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.8125rem;
+}
+
+.joint-value {
+  color: var(--text-primary);
+  background-color: var(--layer-01);
+  padding: 0.25rem 0.5rem;
+  border-radius: 2px;
+}
+
+.status-section.gripper {
+  padding: 0.25rem 0.75rem;
+  background-color: var(--layer-01);
+  border-radius: 12px;
+}
+
+.gripper-state {
+  font-weight: 600;
+  font-family: 'IBM Plex Mono', monospace;
+}
+
+.gripper-state.open {
+  color: var(--support-warning);
+}
+
+.gripper-state.closed {
+  color: var(--support-info);
+}
+
+.status-section.timestamp {
+  margin-left: auto;
+  font-family: 'IBM Plex Mono', monospace;
+  color: var(--text-secondary);
+}

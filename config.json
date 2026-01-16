@@ -1,0 +1,59 @@
+{
+  "openrouter": {
+    "api_key": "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",
+    "vlm_model": "google/gemma-3-27b-it:free",
+    "agent_model": "google/gemma-2-9b-it:free"
+  },
+  "cameras": {
+    "gripper": {
+      "device": "/dev/video0",
+      "enabled": true,
+      "width": 640,
+      "height": 480,
+      "fps": 30
+    },
+    "front": {
+      "device": "/dev/video1",
+      "enabled": true,
+      "width": 640,
+      "height": 480,
+      "fps": 30
+    },
+    "side": {
+      "device": "/dev/video2",
+      "enabled": true,
+      "width": 640,
+      "height": 480,
+      "fps": 30
+    }
+  },
+  "robot": {
+    "serial_port": "/dev/ttyUSB0",
+    "baud_rate": 115200,
+    "timeout": 1.0,
+    "enabled": false,
+    "protocol": "serial"
+  },
+  "urdf": {
+    "path": "SO-ARM100/Simulation/SO101/so101_new_calib.urdf",
+    "auto_load": true
+  },
+  "server": {
+    "backend_host": "0.0.0.0",
+    "backend_port": 8000,
+    "frontend_port": 3000
+  },
+  "agent": {
+    "tts_enabled": true,
+    "voice_recognition_enabled": true,
+    "conversation_history_limit": 100,
+    "vision_timeout": 60,
+    "arm_command_timeout": 30
+  },
+  "logging": {
+    "level": "INFO",
+    "file": "logs/junaid.log",
+    "max_bytes": 10485760,
+    "backup_count": 5
+  }
+}

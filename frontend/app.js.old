@@ -1,0 +1,546 @@
+// Junaid Fault Detection System - Frontend Application
+
+class JunaidApp {
+    constructor() {
+        this.ws = null;
+        this.isRecording = false;
+        this.mediaRecorder = null;
+        this.audioChunks = [];
+        this.cameras = {
+            gripper: null,
+            front: null,
+            side: null
+        };
+        this.urdfData = null;
+        this.armState = null;
+        
+        this.init();
+    }
+
+    init() {
+        // Initialize WebSocket connection
+        this.connectWebSocket();
+        
+        // Initialize UI elements
+        this.initializeUI();
+        
+        // Initialize camera placeholders
+        this.initializeCameras();
+        
+        // Initialize digital twin canvas
+        this.initializeDigitalTwin();
+    }
+
+    connectWebSocket() {
+        const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+        const wsUrl = `${protocol}//${window.location.hostname}:8000/ws`;
+        
+        this.ws = new WebSocket(wsUrl);
+        
+        this.ws.onopen = () => {
+            console.log('WebSocket connected');
+            this.updateConnectionStatus(true);
+        };
+        
+        this.ws.onmessage = (event) => {
+            const data = JSON.parse(event.data);
+            this.handleWebSocketMessage(data);
+        };
+        
+        this.ws.onerror = (error) => {
+            console.error('WebSocket error:', error);
+            this.updateConnectionStatus(false);
+        };
+        
+        this.ws.onclose = () => {
+            console.log('WebSocket disconnected');
+            this.updateConnectionStatus(false);
+            // Attempt to reconnect after 3 seconds
+            setTimeout(() => this.connectWebSocket(), 3000);
+        };
+    }
+
+    handleWebSocketMessage(data) {
+        console.log('Received message:', data);
+        
+        switch(data.type) {
+            case 'init':
+                // Initial state from server
+                if (data.data.conversation) {
+                    data.data.conversation.forEach(msg => this.addMessageToTranscript(msg));
+                }
+                if (data.data.arm_state) {
+                    this.updateArmState(data.data.arm_state);
+                }
+                break;
+                
+            case 'message':
+                // New message from assistant
+                this.addMessageToTranscript(data.data);
+                break;
+                
+            case 'arm_state_update':
+                // Arm state changed
+                this.updateArmState(data.data);
+                break;
+                
+            case 'camera_frame':
+                // New camera frame
+                this.updateCameraFeed(data.data);
+                break;
+                
+            case 'error':
+                console.error('Server error:', data.data);
+                break;
+        }
+    }
+
+    initializeUI() {
+        // Text input and send button
+        const textInput = document.getElementById('text-input');
+        const sendBtn = document.getElementById('send-btn');
+        const voiceBtn = document.getElementById('voice-btn');
+        
+        sendBtn.addEventListener('click', () => this.sendTextMessage());
+        textInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                this.sendTextMessage();
+            }
+        });
+        
+        voiceBtn.addEventListener('click', () => this.toggleVoiceRecording());
+        
+        // URDF upload
+        const urdfUpload = document.getElementById('urdf-upload');
+        urdfUpload.addEventListener('change', (e) => this.handleUrdfUpload(e));
+    }
+
+    sendTextMessage() {
+        const textInput = document.getElementById('text-input');
+        const message = textInput.value.trim();
+        
+        if (!message) return;
+        
+        // Add user message to transcript immediately
+        this.addMessageToTranscript({
+            role: 'user',
+            content: message,
+            timestamp: new Date().toISOString(),
+            mode: 'text'
+        });
+        
+        // Capture current camera frame for vision analysis
+        const currentImage = this.captureCurrentCameraFrame();
+        
+        // Send to server via WebSocket
+        if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+            this.ws.send(JSON.stringify({
+                type: 'message',
+                data: {
+                    text: message,
+                    mode: 'text',
+                    camera_feed: 'front',
+                    image: currentImage
+                }
+            }));
+        }
+        
+        textInput.value = '';
+    }
+
+    async toggleVoiceRecording() {
+        const voiceBtn = document.getElementById('voice-btn');
+        
+        if (!this.isRecording) {
+            // Start recording
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                this.mediaRecorder = new MediaRecorder(stream);
+                this.audioChunks = [];
+                
+                this.mediaRecorder.ondataavailable = (event) => {
+                    this.audioChunks.push(event.data);
+                };
+                
+                this.mediaRecorder.onstop = async () => {
+                    const audioBlob = new Blob(this.audioChunks, { type: 'audio/wav' });
+                    await this.processVoiceInput(audioBlob);
+                    
+                    // Stop all tracks
+                    stream.getTracks().forEach(track => track.stop());
+                };
+                
+                this.mediaRecorder.start();
+                this.isRecording = true;
+                voiceBtn.classList.add('active');
+                voiceBtn.textContent = '⏹️ Stop';
+                
+            } catch (error) {
+                console.error('Error accessing microphone:', error);
+                alert('Could not access microphone. Please check permissions.');
+            }
+        } else {
+            // Stop recording
+            this.mediaRecorder.stop();
+            this.isRecording = false;
+            voiceBtn.classList.remove('active');
+            voiceBtn.textContent = '🎤 Voice';
+        }
+    }
+
+    async processVoiceInput(audioBlob) {
+        // TODO: Implement speech-to-text
+        // For now, we'll show a placeholder
+        console.log('Voice input received:', audioBlob);
+        
+        // Placeholder: In production, you would send this to a STT service
+        // like Google Speech-to-Text, Azure Speech, or OpenAI Whisper
+        
+        this.addMessageToTranscript({
+            role: 'user',
+            content: '[Voice input - STT not implemented yet]',
+            timestamp: new Date().toISOString(),
+            mode: 'voice'
+        });
+    }
+
+    addMessageToTranscript(message) {
+        const transcript = document.getElementById('transcript');
+        
+        const messageDiv = document.createElement('div');
+        messageDiv.className = `message ${message.role}`;
+        
+        const roleDiv = document.createElement('div');
+        roleDiv.className = 'message-role';
+        roleDiv.textContent = message.role === 'user' ? 'You' : 'Junaid';
+        
+        const contentDiv = document.createElement('div');
+        contentDiv.className = 'message-content';
+        contentDiv.textContent = message.content;
+        
+        const timeDiv = document.createElement('div');
+        timeDiv.className = 'message-time';
+        timeDiv.textContent = new Date(message.timestamp).toLocaleTimeString();
+        
+        messageDiv.appendChild(roleDiv);
+        messageDiv.appendChild(contentDiv);
+        messageDiv.appendChild(timeDiv);
+        
+        // Add vision analysis if present
+        if (message.vision_analysis) {
+            const visionDiv = document.createElement('div');
+            visionDiv.className = 'vision-result';
+            visionDiv.innerHTML = `<strong>Vision Analysis:</strong><br>${message.vision_analysis}`;
+            messageDiv.appendChild(visionDiv);
+        }
+        
+        transcript.appendChild(messageDiv);
+        transcript.scrollTop = transcript.scrollHeight;
+    }
+
+    updateConnectionStatus(connected) {
+        const statusIndicator = document.getElementById('status-indicator');
+        const connectionStatus = document.getElementById('connection-status');
+        
+        if (connected) {
+            statusIndicator.className = 'status-indicator connected';
+            connectionStatus.textContent = 'Connected';
+        } else {
+            statusIndicator.className = 'status-indicator disconnected';
+            connectionStatus.textContent = 'Disconnected - Reconnecting...';
+        }
+    }
+
+    initializeCameras() {
+        // Initialize camera canvases with placeholders
+        const cameraIds = ['gripper', 'front', 'side'];
+        
+        cameraIds.forEach(id => {
+            const canvas = document.getElementById(`camera-${id}`);
+            const ctx = canvas.getContext('2d');
+            
+            // Set canvas size
+            canvas.width = 400;
+            canvas.height = 300;
+            
+            // Draw placeholder
+            ctx.fillStyle = '#0a0e27';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = '#555';
+            ctx.font = '16px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText(`${id.toUpperCase()} CAMERA`, canvas.width / 2, canvas.height / 2);
+            ctx.font = '12px Arial';
+            ctx.fillText('No feed', canvas.width / 2, canvas.height / 2 + 20);
+            
+            this.cameras[id] = { canvas, ctx };
+        });
+        
+        // Simulate camera feeds (for demo purposes)
+        // In production, you would stream actual camera feeds
+        this.simulateCameraFeeds();
+    }
+
+    simulateCameraFeeds() {
+        // This simulates camera feeds with animated placeholders
+        // In production, replace with actual video streams or image updates
+        
+        setInterval(() => {
+            Object.keys(this.cameras).forEach(id => {
+                const { canvas, ctx } = this.cameras[id];
+                
+                // Create animated effect
+                const time = Date.now() / 1000;
+                const hue = (Math.sin(time) * 30 + 180);
+                
+                ctx.fillStyle = `hsl(${hue}, 30%, 10%)`;
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                
+                // Add grid
+                ctx.strokeStyle = 'rgba(0, 217, 255, 0.2)';
+                ctx.lineWidth = 1;
+                for (let i = 0; i < canvas.width; i += 40) {
+                    ctx.beginPath();
+                    ctx.moveTo(i, 0);
+                    ctx.lineTo(i, canvas.height);
+                    ctx.stroke();
+                }
+                for (let i = 0; i < canvas.height; i += 40) {
+                    ctx.beginPath();
+                    ctx.moveTo(0, i);
+                    ctx.lineTo(canvas.width, i);
+                    ctx.stroke();
+                }
+                
+                // Label
+                ctx.fillStyle = '#00d9ff';
+                ctx.font = 'bold 14px Arial';
+                ctx.textAlign = 'center';
+                ctx.fillText(`${id.toUpperCase()} FEED`, canvas.width / 2, canvas.height / 2 - 10);
+                ctx.font = '11px Arial';
+                ctx.fillStyle = '#888';
+                ctx.fillText('Waiting for stream...', canvas.width / 2, canvas.height / 2 + 10);
+            });
+        }, 100);
+    }
+
+    captureCurrentCameraFrame() {
+        // Capture frame from front camera for vision analysis
+        const canvas = this.cameras.front.canvas;
+        try {
+            return canvas.toDataURL('image/jpeg', 0.8);
+        } catch (error) {
+            console.error('Error capturing camera frame:', error);
+            return null;
+        }
+    }
+
+    updateCameraFeed(data) {
+        const { camera, image } = data;
+        
+        if (this.cameras[camera]) {
+            const { canvas, ctx } = this.cameras[camera];
+            const img = new Image();
+            
+            img.onload = () => {
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            };
+            
+            img.src = image;
+        }
+    }
+
+    initializeDigitalTwin() {
+        const canvas = document.getElementById('robot-canvas');
+        const ctx = canvas.getContext('2d');
+        
+        // Set canvas size
+        canvas.width = canvas.offsetWidth;
+        canvas.height = canvas.offsetHeight;
+        
+        // Draw placeholder
+        this.drawRobotPlaceholder(ctx, canvas.width, canvas.height);
+        
+        // Start animation loop
+        this.animateDigitalTwin();
+    }
+
+    drawRobotPlaceholder(ctx, width, height) {
+        ctx.fillStyle = '#0a0e27';
+        ctx.fillRect(0, 0, width, height);
+        
+        ctx.fillStyle = '#555';
+        ctx.font = '16px Arial';
+        ctx.textAlign = 'center';
+        ctx.fillText('DIGITAL TWIN', width / 2, height / 2 - 20);
+        ctx.font = '12px Arial';
+        ctx.fillText('Upload URDF to visualize', width / 2, height / 2 + 5);
+    }
+
+    animateDigitalTwin() {
+        const canvas = document.getElementById('robot-canvas');
+        const ctx = canvas.getContext('2d');
+        
+        const animate = () => {
+            if (this.armState) {
+                this.drawRoboticArm(ctx, canvas.width, canvas.height);
+            } else {
+                this.drawRobotPlaceholder(ctx, canvas.width, canvas.height);
+            }
+            
+            requestAnimationFrame(animate);
+        };
+        
+        animate();
+    }
+
+    drawRoboticArm(ctx, width, height) {
+        ctx.fillStyle = '#0a0e27';
+        ctx.fillRect(0, 0, width, height);
+        
+        // Simple 2D representation of robotic arm
+        // This is a simplified visualization - for full URDF rendering, use Three.js
+        
+        const centerX = width / 2;
+        const baseY = height - 50;
+        
+        const joints = this.armState.joint_positions || {};
+        const jointKeys = Object.keys(joints);
+        
+        if (jointKeys.length === 0) {
+            this.drawRobotPlaceholder(ctx, width, height);
+            return;
+        }
+        
+        // Draw simple arm segments
+        ctx.strokeStyle = '#00d9ff';
+        ctx.lineWidth = 8;
+        ctx.lineCap = 'round';
+        
+        let currentX = centerX;
+        let currentY = baseY;
+        let currentAngle = -Math.PI / 2; // Start pointing up
+        
+        const segmentLength = 60;
+        
+        // Draw base
+        ctx.fillStyle = '#2a2f4f';
+        ctx.fillRect(centerX - 30, baseY, 60, 20);
+        
+        // Draw arm segments based on joint positions
+        jointKeys.forEach((joint, index) => {
+            const angle = joints[joint] || 0;
+            currentAngle += angle;
+            
+            const endX = currentX + Math.cos(currentAngle) * segmentLength;
+            const endY = currentY + Math.sin(currentAngle) * segmentLength;
+            
+            // Draw segment
+            ctx.beginPath();
+            ctx.moveTo(currentX, currentY);
+            ctx.lineTo(endX, endY);
+            ctx.stroke();
+            
+            // Draw joint
+            ctx.fillStyle = '#00ff88';
+            ctx.beginPath();
+            ctx.arc(currentX, currentY, 6, 0, Math.PI * 2);
+            ctx.fill();
+            
+            currentX = endX;
+            currentY = endY;
+        });
+        
+        // Draw end effector
+        ctx.fillStyle = this.armState.gripper_state === 'closed' ? '#ff4444' : '#00ff88';
+        ctx.beginPath();
+        ctx.arc(currentX, currentY, 10, 0, Math.PI * 2);
+        ctx.fill();
+        
+        // Label
+        ctx.fillStyle = '#888';
+        ctx.font = '11px Arial';
+        ctx.textAlign = 'left';
+        ctx.fillText(`Gripper: ${this.armState.gripper_state || 'unknown'}`, 10, 20);
+    }
+
+    updateArmState(state) {
+        this.armState = state;
+        
+        // Update arm status display
+        const armStatusDiv = document.getElementById('arm-status');
+        armStatusDiv.innerHTML = '';
+        
+        if (state.joint_positions) {
+            Object.entries(state.joint_positions).forEach(([joint, value]) => {
+                const jointDiv = document.createElement('div');
+                jointDiv.className = 'joint-info';
+                jointDiv.innerHTML = `
+                    <span class="joint-name">${joint}:</span>
+                    <span class="joint-value">${value.toFixed(3)} rad</span>
+                `;
+                armStatusDiv.appendChild(jointDiv);
+            });
+        }
+        
+        if (state.gripper_state) {
+            const gripperDiv = document.createElement('div');
+            gripperDiv.className = 'joint-info';
+            gripperDiv.innerHTML = `
+                <span class="joint-name">Gripper:</span>
+                <span class="joint-value">${state.gripper_state}</span>
+            `;
+            armStatusDiv.appendChild(gripperDiv);
+        }
+        
+        if (state.last_update) {
+            const timeDiv = document.createElement('div');
+            timeDiv.className = 'joint-info';
+            timeDiv.innerHTML = `
+                <span class="joint-name">Last Update:</span>
+                <span class="joint-value">${new Date(state.last_update).toLocaleTimeString()}</span>
+            `;
+            armStatusDiv.appendChild(timeDiv);
+        }
+    }
+
+    async handleUrdfUpload(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+        
+        const formData = new FormData();
+        formData.append('file', file);
+        
+        try {
+            const response = await fetch('http://localhost:8000/api/upload-urdf', {
+                method: 'POST',
+                body: formData
+            });
+            
+            const result = await response.json();
+            console.log('URDF uploaded:', result);
+            
+            // Read URDF content
+            const text = await file.text();
+            this.urdfData = text;
+            
+            // TODO: Parse URDF and initialize 3D visualization
+            // For full 3D rendering, integrate Three.js with urdf-loader
+            alert('URDF uploaded successfully! Full 3D rendering requires Three.js integration.');
+            
+        } catch (error) {
+            console.error('Error uploading URDF:', error);
+            alert('Failed to upload URDF file');
+        }
+    }
+}
+
+// Initialize the app when DOM is loaded
+document.addEventListener('DOMContentLoaded', () => {
+    window.junaidApp = new JunaidApp();
+});
+
+// Export for testing
+if (typeof module !== 'undefined' && module.exports) {
+    module.exports = JunaidApp;
+}

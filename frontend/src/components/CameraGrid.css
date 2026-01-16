@@ -1,0 +1,91 @@
+.camera-grid {
+  flex: 2;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--cds-ui-01);
+  overflow: hidden;
+}
+
+.panel-header {
+  padding: var(--cds-spacing-05);
+  border-bottom: 1px solid var(--cds-ui-03);
+}
+
+.panel-header h2 {
+  font-size: var(--cds-productive-heading-02);
+  font-weight: 600;
+  color: var(--cds-text-primary);
+}
+
+.camera-container {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1px;
+  background-color: var(--cds-ui-02);
+  padding: 1px;
+}
+
+.camera-feed {
+  background-color: var(--cds-ui-01);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.camera-label {
+  padding: var(--cds-spacing-03) var(--cds-spacing-04);
+  background-color: var(--cds-ui-02);
+  font-size: var(--cds-body-short-01);
+  font-weight: 500;
+  color: var(--cds-text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.camera-view {
+  flex: 1;
+  position: relative;
+  background-color: #000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.camera-view img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.camera-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--cds-spacing-03);
+  color: var(--cds-text-placeholder);
+}
+
+.camera-placeholder svg {
+  width: 48px;
+  height: 48px;
+  opacity: 0.5;
+}
+
+.camera-placeholder span {
+  font-size: var(--cds-body-short-01);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+@media (max-width: 1280px) {
+  .camera-container {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 768px) {
+  .camera-container {
+    grid-template-columns: 1fr;
+  }
+}
